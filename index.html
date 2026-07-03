@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TORQ — Performance Automotiva</title>
+</head>
+<body>
+<style>
+  :root {
+    --bg: #0a0b0d;
+    --ink: #f4f5f7;
+    --ink-dim: #9aa0a8;
+    --red: #e10600;
+    --red-glow: rgba(225, 6, 0, 0.35);
+    --glass-hi: rgba(255, 255, 255, 0.09);
+    --glass-lo: rgba(255, 255, 255, 0.02);
+    --stroke: rgba(255, 255, 255, 0.12);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* ---------- ambiente ---------- */
+  .env {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(800px 520px at 78% 18%, rgba(225, 6, 0, 0.09), transparent 65%),
+      radial-gradient(900px 700px at 15% 90%, rgba(255, 255, 255, 0.035), transparent 70%);
+  }
+  .env::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 72px 72px;
+    mask-image: radial-gradient(900px 600px at 70% 20%, black, transparent 75%);
+    -webkit-mask-image: radial-gradient(900px 600px at 70% 20%, black, transparent 75%);
+  }
+
+  main { position: relative; z-index: 1; }
+
+  .wrap { width: min(1140px, calc(100% - 48px)); margin-inline: auto; }
+
+  /* ---------- vidro ---------- */
+  .glass {
+    position: relative;
+    background: linear-gradient(160deg, var(--glass-hi), var(--glass-lo) 60%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+    border: 1px solid var(--stroke);
+    border-radius: 22px;
+    box-shadow:
+      0 22px 54px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+    overflow: hidden;
+  }
+  .glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      400px circle at var(--mx, 50%) var(--my, -30%),
+      rgba(255, 255, 255, 0.1),
+      transparent 65%
+    );
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+  .glass:hover::after { opacity: 1; }
+
+  /* ---------- nav ---------- */
+  .nav-shell {
+    position: sticky;
+    top: 20px;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    padding-inline: 24px;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    width: min(740px, 100%);
+    padding: 12px 14px 12px 26px;
+    border-radius: 999px;
+  }
+  .logo {
+    font-weight: 800;
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+    font-style: italic;
+  }
+  .logo b { color: var(--red); }
+  .nav-links { display: flex; gap: 26px; font-size: 0.88rem; color: var(--ink-dim); }
+  .nav-links a { color: inherit; text-decoration: none; transition: color 0.2s; }
+  .nav-links a:hover, .nav-links a:focus-visible { color: var(--ink); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 12px 26px;
+    border-radius: 999px;
+    border: 1px solid var(--stroke);
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.28s ease, box-shadow 0.28s ease, background 0.28s ease;
+  }
+  .btn:focus-visible, a:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  .btn--solid {
+    color: #fff;
+    background: linear-gradient(150deg, #ff2a1f, var(--red) 70%);
+    border-color: transparent;
+    box-shadow: 0 10px 30px var(--red-glow);
+  }
+  .btn--solid:hover { transform: translateY(-2px); box-shadow: 0 16px 40px var(--red-glow); }
+  .btn--ghost {
+    color: var(--ink);
+    background: linear-gradient(160deg, var(--glass-hi), var(--glass-lo));
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .btn--ghost:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.1); }
+
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    align-items: center;
+    gap: 40px;
+    padding: clamp(60px, 9vh, 100px) 0 40px;
+    min-height: 86vh;
+  }
+  .eyebrow {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 24px;
+  }
+  h1 {
+    font-size: clamp(2.7rem, 5.6vw, 4.4rem);
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    margin: 0 0 22px;
+    text-wrap: balance;
+    text-transform: uppercase;
+  }
+  h1 .stroke {
+    display: block;
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(244, 245, 247, 0.5);
+  }
+  h1 .red { color: var(--red); font-style: italic; }
+  .lede {
+    font-size: 1.05rem;
+    color: var(--ink-dim);
+    max-width: 42ch;
+    margin: 0 0 34px;
+  }
+  .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  /* ---------- produto com parallax ---------- */
+  .stage {
+    position: relative;
+    perspective: 1000px;
+    display: grid;
+    place-items: center;
+    min-height: 440px;
+  }
+  .stage-glow {
+    position: absolute;
+    width: 68%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--red-glow), transparent 65%);
+    filter: blur(30px);
+    transform: translate(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -14px));
+  }
+  .stage-ring {
+    position: absolute;
+    width: 78%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    transform: translate(calc(var(--px, 0) * -22px), calc(var(--py, 0) * -22px));
+  }
+  .stage-ring::before {
+    content: "";
+    position: absolute;
+    top: 8%; right: 12%;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 16px var(--red);
+  }
+  .product {
+    position: relative;
+    width: min(560px, 92%);
+    transform:
+      rotateY(calc(var(--px, 0) * 14deg))
+      rotateX(calc(var(--py, 0) * -12deg))
+      translate(calc(var(--px, 0) * 18px), calc(var(--py, 0) * 12px));
+    transition: transform 0.12s ease-out;
+    will-change: transform;
+    animation: hover-idle 5.5s ease-in-out infinite alternate;
+  }
+  .product img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: grayscale(0.92) contrast(1.1) brightness(1.06)
+            drop-shadow(0 40px 50px rgba(0, 0, 0, 0.65))
+            drop-shadow(0 0 60px rgba(225, 6, 0, 0.12));
+  }
+  @keyframes hover-idle {
+    from { margin-top: 0; }
+    to   { margin-top: -16px; }
+  }
+  .stage-tag {
+    position: absolute;
+    bottom: 6%;
+    right: 4%;
+    padding: 10px 18px;
+    border-radius: 14px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    color: var(--ink-dim);
+  }
+  .stage-tag b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- barra de specs ---------- */
+  .specs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 30px 18px;
+  }
+  .spec { text-align: center; padding: 6px 14px; }
+  .spec + .spec { border-left: 1px solid rgba(255, 255, 255, 0.09); }
+  .spec-n {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .spec-n small { font-size: 0.6em; color: var(--red); font-weight: 700; }
+  .spec-l { font-size: 0.78rem; color: var(--ink-dim); margin-top: 4px; }
+
+  /* ---------- seções ---------- */
+  section { padding: 84px 0; }
+  .sec-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 14px;
+  }
+  h2 {
+    font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin: 0 0 16px;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .sec-head { max-width: 56ch; margin-bottom: 48px; }
+  .sec-head p { color: var(--ink-dim); margin: 0; }
+
+  .lines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .line-card {
+    padding: 32px 28px;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s;
+  }
+  .line-card:hover { transform: translateY(-8px); border-color: rgba(225, 6, 0, 0.4); }
+  .line-code {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    color: var(--red);
+    display: block;
+    margin-bottom: 16px;
+  }
+  .line-card h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 10px;
+  }
+  .line-card p { font-size: 0.94rem; color: var(--ink-dim); margin: 0 0 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-dim);
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  /* ---------- engenharia (corte colorido) ---------- */
+  .cutaway {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 48px;
+    align-items: center;
+    padding: clamp(36px, 5vw, 60px);
+  }
+  .cutaway img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.6));
+  }
+  .legend { display: grid; gap: 18px; }
+  .legend-item {
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .legend-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    margin-top: 5px;
+    border: 2px solid rgba(255,255,255,0.25);
+  }
+  .legend-item h4 { margin: 0 0 4px; font-size: 1rem; font-weight: 700; }
+  .legend-item p { margin: 0; font-size: 0.88rem; color: var(--ink-dim); }
+
+  /* ---------- CTA ---------- */
+  .cta-panel { padding: clamp(48px, 7vw, 76px); text-align: center; }
+  .cta-panel .lede { margin-inline: auto; }
+
+  footer {
+    padding: 40px 0 56px;
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    color: var(--ink-dim);
+    font-size: 0.82rem;
+  }
+  footer a { color: var(--ink-dim); text-decoration: none; }
+  footer a:hover { color: var(--ink); }
+
+  /* ---------- responsivo ---------- */
+  @media (max-width: 940px) {
+    .hero { grid-template-columns: 1fr; min-height: auto; text-align: center; gap: 20px; }
+    .lede { margin-inline: auto; }
+    .hero-actions { justify-content: center; }
+    .specs { grid-template-columns: repeat(2, 1fr); gap: 22px 0; }
+    .spec:nth-child(3) { border-left: none; }
+    .lines { grid-template-columns: 1fr; }
+    .cutaway { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+    .stage { min-height: 340px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .product { animation: none; transition: none; }
+    .btn, .line-card { transition: none; }
+  }
+</style>
+
+<div class="env" aria-hidden="true"></div>
+
+<main>
+  <div class="nav-shell">
+    <nav class="nav glass">
+      <span class="logo">TOR<b>Q</b></span>
+      <div class="nav-links">
+        <a href="#linhas">Linhas</a>
+        <a href="#engenharia">Engenharia</a>
+        <a href="#distribuidor">Distribuidores</a>
+      </div>
+      <a class="btn btn--solid" href="#distribuidor">Catálogo 2026</a>
+    </nav>
+  </div>
+
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <span class="eyebrow">Linha GT · Lançamento 2026</span>
+        <h1>
+          Força bruta.
+          <span class="stroke">Engenharia</span>
+          <span class="red">fina.</span>
+        </h1>
+        <p class="lede">
+          A nova TORQ GT-450 é uma turbina de geometria otimizada para projetos
+          de alta potência: eixo balanceado a laser, rolamento cerâmico e
+          resposta em baixa rotação.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn--solid" href="#distribuidor">Quero no meu projeto</a>
+          <a class="btn btn--ghost glass" href="#engenharia">Ver por dentro</a>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="stage-glow" aria-hidden="true"></div>
+        <div class="stage-ring" aria-hidden="true"></div>
+        <div class="product">
+          <img src="turbina.webp" alt="Turbina TORQ GT-450 em corte, mostrando o compressor, o eixo central e a voluta de escape" width="1100" height="807">
+        </div>
+        <div class="stage-tag glass"><b>GT-450</b> · REF 7741-BR</div>
+      </div>
+    </header>
+
+    <div class="specs glass" role="list" aria-label="Especificações da turbina GT-450">
+      <div class="spec" role="listitem">
+        <div class="spec-n">450<small> CV</small></div>
+        <div class="spec-l">potência suportada</div>
+      </div>
+      <div class="spec" role="listitem">
+        <div class="spec-n">2,4<small> BAR</small></div>
+        <div class="spec-l">pressão máxima</div>
+      </div>
+      <div class="spec" role="listitem">
+        <div class="spec-n">190<small> MIL RPM</small></div>
+        <div class="spec-l">rotação do eixo</div>
+      </div>
+      <div class="spec" role="listitem">
+        <div class="spec-n">2<small> ANOS</small></div>
+        <div class="spec-l">de garantia nacional</div>
+      </div>
+    </div>
+
+    <section id="linhas">
+      <div class="sec-head">
+        <p class="sec-eyebrow">Catálogo</p>
+        <h2>Três linhas, um padrão de fábrica.</h2>
+        <p>Toda peça TORQ passa por balanceamento individual e teste de bancada antes de ser embalada.</p>
+      </div>
+      <div class="lines">
+        <div class="line-card glass">
+          <span class="line-code">LINHA 01 — GT</span>
+          <h3>Turbos &amp; Wastegates</h3>
+          <p>Do carro de rua preparado ao arrancada profissional: sete modelos, do GT-280 ao GT-750.</p>
+          <div class="chips">
+            <span class="chip">280–750 cv</span>
+            <span class="chip">Rolamento cerâmico</span>
+          </div>
+        </div>
+        <div class="line-card glass">
+          <span class="line-code">LINHA 02 — IC</span>
+          <h3>Intercoolers</h3>
+          <p>Núcleo bar &amp; plate de alta densidade, queda de pressão mínima e suporte sob medida por modelo.</p>
+          <div class="chips">
+            <span class="chip">Bar &amp; plate</span>
+            <span class="chip">Fitment nacional</span>
+          </div>
+        </div>
+        <div class="line-card glass">
+          <span class="line-code">LINHA 03 — EX</span>
+          <h3>Coletores &amp; Downpipes</h3>
+          <p>Inox 304 com solda TIG, flanges usinadas em CNC e projeto de fluxo validado em dinamômetro.</p>
+          <div class="chips">
+            <span class="chip">Inox 304</span>
+            <span class="chip">Solda TIG</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="engenharia">
+      <div class="cutaway glass">
+        <img src="turbina.webp" alt="Corte técnico colorido da turbina mostrando cada subsistema em uma cor" loading="lazy" width="1100" height="807">
+        <div>
+          <p class="sec-eyebrow">Por dentro</p>
+          <h2>Cada cor, um subsistema.</h2>
+          <div class="legend">
+            <div class="legend-item">
+              <span class="legend-dot" style="background:#c22a20"></span>
+              <div>
+                <h4>Voluta de escape</h4>
+                <p>Ferro fundido de alta liga: recebe os gases do motor e aciona o eixo sem deformar sob calor extremo.</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background:#2a55b8"></span>
+              <div>
+                <h4>Carcaça do compressor</h4>
+                <p>Alumínio usinado em CNC com perfil de voluta calculado para máxima eficiência de fluxo.</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background:#d8a01f"></span>
+              <div>
+                <h4>Cartucho central</h4>
+                <p>Abriga o eixo balanceado a laser e o sistema de lubrificação — o coração da durabilidade da peça.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="distribuidor">
+      <div class="cta-panel glass">
+        <p class="sec-eyebrow">Lançamento</p>
+        <h2>Chegando às lojas em março.</h2>
+        <p class="lede">Encontre um distribuidor autorizado na sua região ou cadastre sua oficina para revender a linha TORQ.</p>
+        <div class="hero-actions" style="justify-content:center">
+          <a class="btn btn--solid" href="#">Encontrar distribuidor</a>
+          <a class="btn btn--ghost glass" href="#">Quero revender</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>© 2026 TORQ Performance. Página de demonstração.</span>
+      <span><a href="#">Instagram</a> · <a href="#">Catálogo</a> · <a href="#">Contato</a></span>
+    </footer>
+  </div>
+</main>
+
+<script>
+  // reflexo especular nos painéis de vidro
+  document.querySelectorAll(".glass").forEach((el) => {
+    el.addEventListener("pointermove", (e) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", ((e.clientX - r.left) / r.width) * 100 + "%");
+      el.style.setProperty("--my", ((e.clientY - r.top) / r.height) * 100 + "%");
+    });
+  });
+
+  // parallax 3D: a turbina inclina e desliza seguindo o mouse
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stage = document.getElementById("stage");
+  if (!reduced && stage && window.matchMedia("(pointer: fine)").matches) {
+    let raf = null;
+    window.addEventListener("pointermove", (e) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        const px = (e.clientX / window.innerWidth) * 2 - 1;   // -1 a 1
+        const py = (e.clientY / window.innerHeight) * 2 - 1;
+        stage.style.setProperty("--px", px.toFixed(3));
+        stage.style.setProperty("--py", py.toFixed(3));
+        raf = null;
+      });
+    });
+  }
+</script>
+
+</body>
+</html>
